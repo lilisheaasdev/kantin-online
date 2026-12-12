@@ -1,6 +1,11 @@
 // Logika halaman menu dan keranjang.
 let keranjang = []; // [{ id, nama, harga, jumlah }]
 
+function cekMahasiswa() {
+  const cb = document.getElementById("mahasiswa");
+  return cb ? cb.checked : false;
+}
+
 async function muatInfo() {
   const res = await fetch("/api/info");
   const info = await res.json();
@@ -61,8 +66,19 @@ function tampilkanKeranjang() {
     daftar.appendChild(li);
   }
 
-  const r = hitungRincianBrowser(keranjang);
+  const mahasiswa = cekMahasiswa();
+  const r = hitungRincianBrowser(keranjang, mahasiswa);
   document.getElementById("subtotal").textContent = formatRupiah(r.subtotal);
+
+  const elDiskon = document.getElementById("diskon");
+  if (elDiskon) {
+    elDiskon.textContent = r.diskon > 0 ? "-" + formatRupiah(r.diskon) : formatRupiah(0);
+    const barisDiskon = elDiskon.closest(".baris-diskon") || elDiskon.parentElement;
+    if (barisDiskon) {
+      barisDiskon.style.display = mahasiswa && r.diskon > 0 ? "" : "none";
+    }
+  }
+
   document.getElementById("pajak").textContent = formatRupiah(r.pajak);
   document.getElementById("biaya-layanan").textContent = formatRupiah(r.biaya_layanan);
   document.getElementById("total").textContent = formatRupiah(r.total);
@@ -73,13 +89,15 @@ async function kirimPesanan() {
   error.textContent = "";
 
   const nama = document.getElementById("nama-pembeli").value;
-  const r = hitungRincianBrowser(keranjang);
+  const mahasiswa = cekMahasiswa();
+  const r = hitungRincianBrowser(keranjang, mahasiswa);
 
   const res = await fetch("/api/pesanan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       nama_pembeli: nama,
+      mahasiswa,
       items: keranjang.map((i) => ({ id: i.id, jumlah: i.jumlah })),
       total: r.total,
     }),
@@ -94,6 +112,12 @@ async function kirimPesanan() {
 }
 
 document.getElementById("btn-pesan").addEventListener("click", kirimPesanan);
+
+const cbMahasiswa = document.getElementById("mahasiswa");
+if (cbMahasiswa) {
+  cbMahasiswa.addEventListener("change", tampilkanKeranjang);
+}
+
 muatInfo();
 muatMenu();
 tampilkanKeranjang();
